@@ -66,7 +66,7 @@ Las bibliotecas externas anteriores son la selección inicial del enfoque C; fij
 | Coincidencia con Google Authenticator, importación de semilla externa y persistencia del RTC sin USB | No confirmadas todavía. |
 | Firmware integrado, PIN, bloqueo progresivo, autorización física, cliente definitivo, matriz, RGB y montaje con unidades finales | Pendientes. |
 
-Los sketches que se probaron en la Fase 0 se conservan íntegros bajo `tests/diagnostics/`. El ESP32 en desarrollo contiene los módulos de criptografía, NVS y RTC con Wire y RTClib, y la máquina de estados de seguridad local de Fase 2. Quedan por integrar las tareas permanentes y la publicación v1. El sketch transitorio del Mega conserva la recepción del prototipo y controla el LCD mediante Wire y `hd44780_I2Cexp`. El parser v1 y la matriz MD_MAX72XX con SPI físico se incorporarán en la Fase 4.
+Los sketches que se probaron en la Fase 0 se conservan íntegros bajo `tests/diagnostics/`. El ESP32 en desarrollo integra los módulos de seguridad local, tareas en ambos núcleos y publicación serial v1. Sus resultados de ejecución en placa están pendientes. El sketch transitorio del Mega conserva la recepción del prototipo y controla el LCD mediante Wire y `hd44780_I2Cexp`. El parser v1 y la matriz MD_MAX72XX con SPI físico se incorporarán en la Fase 4.
 
 ### 1.4 Hardware y mapa de pines congelado
 
@@ -339,9 +339,10 @@ Los puntos para completar en la PC y con las placas del laboratorio están en [d
 
 ### Fase 3 — Multitarea ESP32 y protocolo de seguridad (integrante 1)
 
-- [ ] Implementar tareas y colas en ambos cores, snapshots/generación y timeouts; controlar saturación.
-- [ ] Parser PC, AUTH/PENDING/MAC, TIME/PROVISION y respuestas de error; eliminar comandos inseguros de diagnóstico.
-- [ ] Publicar protocolo Mega v1 con heartbeat y cambios inmediatos.
+- [x] Implementar tareas y colas en ambos cores, snapshots, generación y timeouts. Registrar la compilación local del firmware y verificar cierre seguro ante saturación en host.
+- [x] Implementar el parser UART0 y HELLO/STATUS, AUTH/PENDING/MAC, TIME/PROVISION y errores. Verificar en host la confirmación física, cancelación, correlación y descarte de resultados tardíos. Conservar los comandos antiguos solo en los diagnósticos originales.
+- [x] Publicar v1 por UART2. Verificar localmente el formato y la planificación del heartbeat de 1 s con cambios inmediatos de vista.
+- [ ] Ejecutar la [verificación física de Fase 3](documentacion/laboratorio.md#comprobaciones-físicas-de-fase-3), incluido el build diagnóstico de núcleos y la captura UART2. El receptor v1 del Mega se mantiene pendiente para Fase 4.
 
 **Aceptación:** compila sketch ESP32; pruebas de transición y parsers pasan; HMAC solo tras confirmación física; rechazo por LOCKED/BLOCKED/BUSY/cancelación/15 s; resultado tardío no sale; ids correlacionados; mensajes truncados, malformados o demasiado largos no alteran estado; tareas de ambos cores comprobables mediante logs de diagnóstico separados. Sin radio Wi-Fi/Bluetooth operativa ni emisión de claves por puerto.
 

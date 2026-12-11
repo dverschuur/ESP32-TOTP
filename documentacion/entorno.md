@@ -107,6 +107,16 @@ El loop del ESP32 es el único dueño del estado y de NVS en esta fase. Un sonde
 
 El harness de Fase 2 ejecuta los módulos C++ reales con almacenamiento e interfaces de GPIO simulados. La compilación para ESP32 usa RotaryEncoder y Bounce2 reales. El resultado de los casos de rebote y giro en placa queda pendiente de la visita al laboratorio.
 
+### Fase 3
+
+Antes de implementar se repitió el verificador de Fase 2. Pasaron siete compilaciones y trece pruebas. El harness de Fase 3 añade seis escenarios de protocolo. Ejecuta el parser, el controlador, la autorización física, la criptografía basada en OpenSSL y el formato de ambas UART con almacenamiento y colas simulados. Comprueba la trama PROVISION de 206 bytes sin LF, PENDING antes de la confirmación, rechazo y expiración, comparación del MAC con un fixture calculado en Python, gestión del resultado de TIME, vistas TOTP y heartbeat a través del rollover.
+
+El verificador con `-Fase0 -Fase1 -Fase3` compiló los dos firmwares, los dos respaldos, las dos sondas de periféricos y los diagnósticos de mbedTLS y núcleos. Tras el ajuste final de TIME, el verificador con `-Fase3` terminó con código 0 y pytest informó `19 passed`. El build operativo ESP32 ocupó 366995 bytes de programa y 25592 bytes de variables globales. El diagnóstico de núcleos ocupó 367475 y 25600 bytes, respectivamente.
+
+En el ESP32, TaskCrypto y TaskRTC se fijan al núcleo 0. TaskInput, TaskState y TaskUART se fijan al núcleo 1. TaskState es el único dueño del estado y NVS, y TaskRTC el único dueño de Wire. UART2 usa TX17 y RX34 interno sin conexión. TaskUART entrega la última vista y vuelve a comprobar generación y plazo de un MAC antes de copiarlo al periférico. La compensación TIME suma los segundos monotónicos que pasan desde que el ESP32 recibe la línea hasta que TaskRTC inicia el ajuste.
+
+La compilación de diagnóstico de núcleos se genera en `build/fase3_cores/`. El [checklist de laboratorio](laboratorio.md#comprobaciones-físicas-de-fase-3) distingue este build del operativo y deja pendientes la ejecución física, la captura UART2, las mediciones de tiempo y las pruebas con placas y periféricos.
+
 ## Revisión del mapa y del montaje
 
 Se extrajeron los números de cada tabla de §1.4 y se comprobó su unicidad por placa. ESP32 tiene once GPIO asignados y GPIO33 libre. Mega usa D19, D20, D21, D51, D52 y D53. La sonda compila la opción prevista en el plan de usar RX2 interno en GPIO34 sin cable y TX2 en GPIO17, dejando GPIO16 para rojo. En el core 3.3.0, `HardwareSerial::begin` pasa los pines explícitos a `uartBegin` y la HAL los asigna por `uartSetPins`. El respaldo conserva la llamada histórica con RX en `-1`. Verificar el pinmux y el RGB durante el montaje.

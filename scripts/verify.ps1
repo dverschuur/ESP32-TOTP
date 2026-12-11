@@ -1,4 +1,4 @@
-param([switch]$Fase0, [switch]$Fase1)
+param([switch]$Fase0, [switch]$Fase1, [switch]$Fase3)
 
 $ErrorActionPreference = 'Stop'
 $exitCode = 0
@@ -41,6 +41,11 @@ try {
             Copy-Item -LiteralPath "firmware_esp32/$name" -Destination $diagnostic
         }
         Invoke-Check 'arduino-cli' @('compile', '--fqbn', $esp32, $diagnostic)
+    }
+    if ($Fase3) {
+        Invoke-Check 'arduino-cli' @('compile', '--fqbn', $esp32,
+            '--build-property', 'compiler.cpp.extra_flags=-DTOKEN_DIAGNOSTIC_CORES',
+            '--output-dir', 'build/fase3_cores', 'firmware_esp32')
     }
 } finally {
     Pop-Location

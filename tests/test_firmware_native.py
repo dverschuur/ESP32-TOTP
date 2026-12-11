@@ -15,6 +15,11 @@ def test_phase2_security(phase2_harness: Path, scenario: str) -> None:
     run_checked([str(phase2_harness), scenario])
 
 
+@pytest.mark.parametrize("scenario", ["parser", "auth", "late", "config", "display", "saturated"])
+def test_phase3_serial(phase3_harness: Path, scenario: str) -> None:
+    run_checked([str(phase3_harness), scenario])
+
+
 def test_mega_lcd_recovery(native_compiler: str, tmp_path: Path) -> None:
     output = tmp_path / "mega_lcd.exe"
     run_checked([

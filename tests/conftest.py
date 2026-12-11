@@ -49,3 +49,17 @@ def phase2_harness(tmp_path_factory: pytest.TempPathFactory, native_compiler: st
         "firmware_esp32/input.cpp", "-lcrypto", "-o", str(output),
     ])
     return output
+
+
+@pytest.fixture(scope="session")
+def phase3_harness(tmp_path_factory: pytest.TempPathFactory, native_compiler: str) -> Path:
+    output = tmp_path_factory.mktemp("phase3") / "phase3.exe"
+    run_checked([
+        native_compiler, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
+        "-I", "firmware_esp32", "tests/native/phase3.cpp",
+        "tests/native/phase1_backends.cpp", "firmware_esp32/crypto.cpp",
+        "firmware_esp32/storage.cpp", "firmware_esp32/state_machine.cpp",
+        "firmware_esp32/protocol.cpp", "firmware_esp32/controller.cpp",
+        "-lcrypto", "-o", str(output),
+    ])
+    return output

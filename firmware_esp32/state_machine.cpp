@@ -47,6 +47,8 @@ void StateMachine::enter(State next, uint32_t now_ms) {
   entered_ms_ = now_ms;
   config_hold_ = false;
   confirm_armed_ = false;
+  config_pending_ = false;
+  config_confirmed_ = false;
   wipe(pin_, sizeof(pin_));
   count_ = 0;
   digit_ = 0;
@@ -89,6 +91,12 @@ void StateMachine::tick(uint32_t now_ms) {
   if (state_ == State::CONFIG && now_ms - entered_ms_ >= SESSION_IDLE_MS) {
     enter(config_return_, now_ms);
     return;
+  }
+  if (config_pending_ && now_ms - requested_ms_ >= CONFIRM_TIMEOUT_MS) {
+    ++generation_;
+    config_pending_ = false;
+    config_confirmed_ = false;
+    confirm_armed_ = false;
   }
   if ((state_ == State::PIN_ENTRY || state_ == State::SHOW_TOTP
        || state_ == State::WAIT_CONFIRMATION || state_ == State::HMAC_PROCESSING)
@@ -136,15 +144,20 @@ void StateMachine::input(const InputEvent& event, uint32_t now_ms) {
     case InputKind::CONFIRM_PRESS:
       if (confirm_down_) return;
       confirm_down_ = true;
-      if (state_ == State::WAIT_CONFIRMATION && confirm_armed_
-          && after(event.at_ms, requested_ms_)) {
-        enter(State::HMAC_PROCESSING, now_ms);
-        activity_ms_ = now_ms;
+      if (confirm_armed_ && after(event.at_ms, requested_ms_)) {
+        if (state_ == State::WAIT_CONFIRMATION) {
+          enter(State::HMAC_PROCESSING, now_ms);
+          activity_ms_ = now_ms;
+        } else if (config_pending_) {
+          config_confirmed_ = true;
+          confirm_armed_ = false;
+        }
       }
       return;
     case InputKind::CONFIRM_RELEASE:
       confirm_down_ = false;
-      if (state_ == State::WAIT_CONFIRMATION && after(event.at_ms, requested_ms_)) {
+      if ((state_ == State::WAIT_CONFIRMATION || (config_pending_ && !config_confirmed_))
+          && after(event.at_ms, requested_ms_)) {
         confirm_armed_ = true;
       }
       return;
@@ -234,11 +247,38 @@ bool StateMachine::finish_auth(uint32_t generation, uint32_t now_ms) {
   return true;
 }
 
+bool StateMachine::request_config_confirmation(uint32_t now_ms) {
+  tick(now_ms);
+  if (state_ != State::CONFIG || config_pending_) return false;
+  ++generation_;
+  requested_ms_ = now_ms;
+  config_pending_ = true;
+  confirm_armed_ = !confirm_down_;
+  return true;
+}
+
+bool StateMachine::finish_config_confirmation(uint32_t generation, uint32_t now_ms) {
+  tick(now_ms);
+  if (!config_confirmed_ || generation != generation_) return false;
+  ++generation_;
+  config_pending_ = false;
+  config_confirmed_ = false;
+  confirm_armed_ = false;
+  return true;
+}
+
+void StateMachine::provisioned(uint32_t now_ms) {
+  if (state_ == State::CONFIG && storage_.record()) lock(now_ms);
+}
+
+bool StateMachine::may_display_totp() const {
+  return state_ == State::SHOW_TOTP && !config_hold_ && !cancel_down_;
+}
+
 bool StateMachine::totp(const RtcSnapshot& rtc, uint32_t now_ms, TotpCode& code) {
   tick(now_ms);
   code = {};
-  return state_ == State::SHOW_TOTP && !config_hold_ && !cancel_down_
-      && generate_totp(storage_.record()->totp_key, rtc, code);
+  return may_display_totp() && generate_totp(storage_.record()->totp_key, rtc, code);
 }
 
 uint32_t StateMachine::lockout_remaining_s(uint32_t now_ms) const {

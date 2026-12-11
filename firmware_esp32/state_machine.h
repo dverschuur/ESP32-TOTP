@@ -45,6 +45,12 @@ class StateMachine {
   void finish_pin(uint32_t generation, PinCheck check, uint32_t now_ms);
   bool request_auth(uint32_t now_ms);
   bool finish_auth(uint32_t generation, uint32_t now_ms);
+  bool request_config_confirmation(uint32_t now_ms);
+  bool config_confirmed() const { return config_confirmed_; }
+  bool config_pending() const { return config_pending_; }
+  bool finish_config_confirmation(uint32_t generation, uint32_t now_ms);
+  void provisioned(uint32_t now_ms);
+  bool may_display_totp() const;
   bool totp(const RtcSnapshot& rtc, uint32_t now_ms, TotpCode& code);
 
   State state() const { return state_; }
@@ -79,6 +85,8 @@ class StateMachine {
   bool cancel_down_ = false;
   bool config_hold_ = false;
   bool confirm_armed_ = false;
+  bool config_pending_ = false;
+  bool config_confirmed_ = false;
 };
 
 }  // namespace token

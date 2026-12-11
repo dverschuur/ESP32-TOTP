@@ -1,6 +1,6 @@
 # Token criptográfico ESP32 + Arduino Mega
 
-El repositorio está en la Fase 2 de [plan.md](plan.md). El firmware ESP32 incorpora entradas físicas, RGB, PIN, penalización persistente, temporizadores de sesión y modo CONFIG. El motor criptográfico y el RTC de Fase 1 se mantienen. La comunicación v1, el aprovisionamiento por PC y la interfaz en el Mega se integrarán en sus fases.
+El repositorio está en la Fase 3 de [plan.md](plan.md). El ESP32 integra la seguridad local, las tareas FreeRTOS y los enlaces seriales v1. El receptor v1 del Mega corresponde a la Fase 4 y el cliente Python a la Fase 5.
 
 ## Qué sketch corresponde a cada placa
 
@@ -11,7 +11,7 @@ El repositorio está en la Fase 2 de [plan.md](plan.md). El firmware ESP32 incor
 
 En Arduino IDE se abre el `.ino` de la placa desde su carpeta completa. El `.ino` contiene `setup()` y `loop()`. Arduino compila también los `.cpp` del sketch y usa las declaraciones de los `.h` incluidos. El ESP32 separa criptografía, RTC y persistencia para probar su lógica en PC con sustitutos de hardware. El Mega mantiene en su `.ino` la recepción del prototipo y el control de LCD con Wire y `hd44780_I2Cexp`.
 
-Para repetir el montaje de Fase 0, usar juntos `tests/diagnostics/esp32/totp_uart/totp_uart.ino` y `tests/diagnostics/mega/lcd_uart/lcd_uart.ino`. En Fase 2 el ESP32 muestra el estado por RGB; la publicación UART hacia el Mega corresponde a la Fase 3.
+Para repetir el montaje de Fase 0, usar juntos `tests/diagnostics/esp32/totp_uart/totp_uart.ino` y `tests/diagnostics/mega/lcd_uart/lcd_uart.ino`. El ESP32 de Fase 3 emite tramas v1 por UART2. Para verificarlas en laboratorio antes de la Fase 4, observar TX17 con un receptor de 3,3 V.
 
 | Carpeta | Contenido |
 |---|---|
@@ -44,6 +44,8 @@ powershell -NoProfile -File scripts/verify.ps1 -Fase0
 ```
 
 Para compilar además el diagnóstico de mbedTLS con los módulos del ESP32, usar `-Fase1`. El script prepara un sketch autónomo en `build/crypto_fase1/` que puede abrirse en el IDE del laboratorio.
+
+Para generar la compilación diagnóstica de los núcleos, usar `-Fase3`. Los binarios quedan en `build/fase3_cores/`. El firmware normal mantiene UART0 en protocolo v1.
 
 El script muestra el comando de cada comprobación y termina con un código distinto de cero si falla alguna. Funciona sin puerto COM ni placas. En esta PC utiliza la copia local de Arduino CLI en `.tools/cli/`; en otra PC con Arduino CLI en PATH puede usar los cores y las bibliotecas de esa instalación.
 
