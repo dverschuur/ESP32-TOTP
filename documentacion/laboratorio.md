@@ -1,0 +1,29 @@
+# Checklist para la próxima visita al laboratorio
+
+La compilación local y las pruebas de host están registradas en [entorno.md](entorno.md). Usar esta lista para anotar fecha, unidad, herramienta, resultado y evidencia de cada comprobación física.
+
+## Inventario de Fase 0
+
+- [ ] Registrar modelo y revisión de cada placa final, opción ESP32-WROOM-DA, procesador ATmega2560 y puerto COM detectado en la PC del laboratorio.
+- [ ] En Arduino IDE 2.3.8, anotar las versiones reales de los cores ESP32 y AVR y de las bibliotecas del Gestor, incluidas RTClib y Adafruit BusIO. Compararlas con el inventario de esta PC antes de actualizar paquetes.
+- [ ] Buscar el archivo fuente del diagnóstico ESP32 extendido y los logs originales, si todavía existen. Guardar copias en `tests/diagnostics/` y `evidencias/laboratorio_previo/`, respectivamente, junto a las fotos ya registradas.
+- [ ] Confirmar disponibilidad de DS3231, batería apropiada para el módulo, LCD y backpack, matriz MAX7219, encoder, botones, RGB y sus tres resistencias. Revisar buffer 74HCT125/74AHCT125, desacoplos, fuente de 5 V y margen de corriente para la matriz según §1.4.
+- [ ] Cuando se autorice cargar el sketch transitorio del Mega con Wire y `hd44780_I2Cexp`, comprobar el inicio del LCD, las dos líneas, el aviso por pérdida de UART y que se recupera la pantalla. Para reproducir el flujo con una fuente de tramas conocida, usar el respaldo `totp_uart` del ESP32 y datos públicos de diagnóstico.
+
+## Comprobaciones físicas de Fase 1
+
+- [ ] Verificar DS3231 a 3,3 V en la dirección 0x68, detección en SDA 21/SCL 22 y retorno de la lectura tras desconectar y reconectar el módulo con la alimentación apagada.
+- [ ] En un diagnóstico autorizado del RTC, comprobar rechazo ante OSF activo, reloj desconectado y fallo de verificación. Confirmar que un ajuste UTC correcto se lee de vuelta y que la diferencia con la PC queda dentro de 2 s. Verificar retención con batería tras 60 s sin alimentación principal.
+- [ ] Preparar el diagnóstico con `powershell -NoProfile -File scripts/verify.ps1 -Fase1`. Llevar la carpeta completa `build/crypto_fase1/` al laboratorio, abrir `crypto_fase1.ino` en Arduino IDE y, cuando se autorice cargarlo en la placa de prueba, comprobar `PASS HMAC`, `PASS TOTP` y `PASS PBKDF2` en el monitor serie a 115200 al reiniciar. El diagnóstico usa los módulos de Fase 1 y los vectores públicos. Registrar resultados y, si se mide, el tiempo de PBKDF2. El firmware principal de Fase 1 carece de una interfaz de pruebas por serie.
+- [ ] En una placa de pruebas autorizada, verificar NVS con datos sintéticos. Comprobar lectura tras reiniciar con un intento reservado y al alcanzar el tercer fallo, así como conservación de la penalización tras un corte. Verificar que un error de escritura impide confirmar un PIN. La prueba de tiempos de bloqueo y del estado visible corresponde a la Fase 2.
+- [ ] Registrar por separado la versión de Arduino-ESP32 usada en hardware. El core 3.3.0 local puede reinicializar la partición NVS predeterminada en su arranque ante `NO_FREE_PAGES` o `NEW_VERSION_FOUND`. Tener en cuenta ese comportamiento al planificar inyección de fallos. Cualquier carga, aprovisionamiento o ensayo destructivo requiere una unidad y un procedimiento autorizados.
+
+Para el montaje integrado, continuar con el [checklist físico de Fase 7](../plan.md#fase-7--montaje-físico-definitivo-y-aceptación-ambos) cuando estén disponibles los módulos correspondientes.
+
+## Comprobaciones físicas de Fase 2
+
+- [ ] Confirmar que cada paso del encoder cambia un dígito y que el sentido es el esperado. Si hace falta ajustar el módulo, revisar `ENCODER_LATCH` en `input.h` y `ENCODER_REVERSED` en `config.h`. Comprobar flancos únicos con rebote en los tres pulsadores activos en bajo.
+- [ ] Identificar si el RGB es de ánodo o cátodo común y verificar polaridad, resistencias y colores. El valor inicial de `RGB_ACTIVE_LOW` corresponde a cátodo común. Comprobar rojo de bloqueo, amarillo de entrada/configuración, verde de sesión con RTC válido y parpadeo rojo de error.
+- [ ] Con NVS vacía, mantener confirmar y cancelar desde el arranque durante 3 s para entrar a CONFIG. Con una sesión autorizada de prueba, mantener confirmar y añadir cancelar durante 3 s. Soltar antes de tiempo cancela el gesto de sesión y bloquea. En CONFIG, cancelar o esperar 60 s para salir.
+- [ ] Con un registro sintético preparado mediante un procedimiento autorizado, validar PIN correcto, tres fallos, bloqueo de 30 s, reinicio durante penalización, escalado hasta 300 s, cancelación y cierre tras 60 s sin actividad física. En la Fase 2, una placa con NVS vacía carece de aprovisionamiento por puerto serie y el estado se muestra solo por RGB.
+- [ ] Cuando se integre la comunicación de la Fase 3, repetir la prueba de presencia física con un reto. Mantener confirmar antes de enviar el reto, comprobar que permanece pendiente y luego liberar y pulsar de nuevo dentro de los 15 s. Verificar que cancelar y el vencimiento rechazan cualquier resultado tardío.

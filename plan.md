@@ -39,7 +39,21 @@ flowchart TD
 | PC, Python 3 | Cliente HMAC, verificador, aprovisionamiento, sincronización de hora y pruebas; no es necesario para el modo TOTP autónomo. |
 | DS3231 | Referencia UTC y respaldo mediante batería compatible. |
 
-Se mantiene Arduino IDE / Arduino CLI con APIs nativas: I2C legacy `driver/i2c.h` en ESP32 (la versión probada), mbedTLS, Preferences/NVS, FreeRTOS; TWI por registros AVR en Mega y SPI por registros AVR. No incorporar Wire.h ni nuevas dependencias de firmware sin justificación. RTClib quedó instalada y compiló, pero no se requiere para los drivers actuales. No migrar a ESP-IDF puro antes de la entrega. Registrar las versiones reales de cores; no se conoce aún el número de versión que usó el laboratorio.
+Se mantiene Arduino IDE / Arduino CLI, C++, mbedTLS, Preferences/NVS y FreeRTOS. **Enfoque C aprobado: máximo aprovechamiento de bibliotecas para periféricos**, priorizando legibilidad, mantenimiento y reducción de errores. No reimplementar drivers comunes salvo necesidad técnica comprobada; conservar los sketches de bajo nivel ya validados como respaldo y evidencia académica, no como requisito del firmware final. No migrar a ESP-IDF puro ni PlatformIO antes de la entrega. Registrar versiones reales de cores y bibliotecas; no se conoce aún el número de versión del core utilizado en laboratorio.
+
+| Periférico / placa | Biblioteca seleccionada | Función y criterio |
+|---|---|---|
+| I2C ESP32 y Mega | `Wire.h` (incluida en cada core) | I2C físico a 100 kHz; errores y timeout acotado. No mezclar Wire y el driver I2C/TWI anterior sobre el mismo bus. |
+| DS3231 / ESP32 | `RTClib.h` (Adafruit) + `Adafruit BusIO` | `RTC_DS3231` para detección y `DateTime` para calendario/UTC; conservar operaciones críticas verificables mediante Wire. |
+| LCD1602 / Mega | `hd44780` (Bill Perry), clase `hd44780_I2Cexp` | Adaptador PCF8574, detección de dirección/mapeo y estado de inicialización; LCD 16×2. |
+| MAX7219 / Mega | `MD_MAX72XX` (MajicDesigns) + `SPI.h` del core | Usar constructor de SPI físico (MOSI D51, SCK D52, CS D53), un módulo, tipo/orientación configurable; brillo mínimo inicial. |
+| Encoder / ESP32 | `RotaryEncoder` (Matthias Hertel) | Decodificación en cuadratura mediante `tick()` y lectura de posición; dirección y modo de enclavamiento configurables. |
+| SW del encoder y dos pulsadores / ESP32 | `Bounce2` (Thomas Ouellet Fredericks) | Antirrebote y eventos `pressed()`/`released()` activos en bajo, `INPUT_PULLUP`. |
+| RGB / ESP32 | GPIO Arduino (`pinMode`, `digitalWrite`) | Control no bloqueante de estados visuales, sin dependencia adicional. |
+
+Las bibliotecas externas anteriores son la selección inicial del enfoque C; fijar versiones compatibles después de compilar ambos sketches, registrar autor/nombre/versión en `documentacion/entorno.md` e incluir dependencias transitivas (en especial Adafruit BusIO). `Wire.h` y `SPI.h` se versionan con sus cores. No se han probado aún las versiones de estas bibliotecas en el montaje definitivo. Se permiten bibliotecas adicionales mantenidas si reducen complejidad y están justificadas, versionadas y verificadas; no delegarles la política de seguridad ni alterar pines, datos o contratos sin acuerdo. Los módulos `rtc`, `input`, `lcd_driver` y `matrix_driver` serán adaptadores delgados sobre estas APIs; separar lógica portable de hardware para pruebas con HAL falsas.
+
+**RTC crítico:** `RTC_DS3231::now()` y `adjust()` no garantizan comunicar todos los errores I2C al llamador. Usar RTClib para detección y `DateTime`, pero para la adquisición y sincronización autorizadas conservar pequeñas operaciones Wire con resultado comprobable: verificar ACK (`endTransmission`), longitud exacta (`requestFrom`), bytes BCD, OSF y fecha real antes de convertir; en escritura verificar ACK de cada operación, limpiar OSF solo después de escribir la hora correctamente y comprobar lectura posterior, OSF y desviación. No aceptar una lectura fallida simplemente porque `DateTime` parece válido, ni sustituir hora fallida por hora de compilación. Usar timeout del bus según core (ESP32 `setTimeOut`, AVR `setWireTimeout` si disponible) y recuperación acotada. `TaskRTC` sigue siendo único dueño del bus; ante fallo invalidar snapshot, suprimir TOTP y publicar error según máquina de estados. Esta excepción mínima de bajo nivel se justifica por integridad temporal, no por una prohibición de RTClib.
 
 ### 1.3 Evidencias y brechas
 
@@ -52,7 +66,7 @@ Se mantiene Arduino IDE / Arduino CLI con APIs nativas: I2C legacy `driver/i2c.h
 | Coincidencia con Google Authenticator, importación de semilla externa y persistencia del RTC sin USB | No confirmadas todavía. |
 | Firmware integrado, PIN, bloqueo progresivo, autorización física, cliente definitivo, matriz, RGB y montaje con unidades finales | Pendientes. |
 
-El firmware ESP32 vigente es un prototipo TOTP. Conservar `initI2C`, `readRTC`, `writeI2C`, BCD, lectura UTC y TOTP, reutilizar `hmacSHA1`, NVS y colas de los diagnósticos. Sustituir el loop y comandos de diagnóstico por la máquina de estados y tareas permanentes. Parametrizar claves, validar RTC y restringir ajuste de hora. El Mega actual ya recibe `123456,29` y presenta LCD; conservar driver LCD/TWI y recepción, sustituir parser por protocolo v1 y añadir SPI/matriz. Guardar ambos sketches que funcionaron sin modificarlos, como respaldo. No confundir validación de piezas con aceptación del sistema final.
+Los sketches que se probaron en la Fase 0 se conservan íntegros bajo `tests/diagnostics/`. El ESP32 en desarrollo contiene los módulos de criptografía, NVS y RTC con Wire y RTClib, y la máquina de estados de seguridad local de Fase 2. Quedan por integrar las tareas permanentes y la publicación v1. El sketch transitorio del Mega conserva la recepción del prototipo y controla el LCD mediante Wire y `hd44780_I2Cexp`. El parser v1 y la matriz MD_MAX72XX con SPI físico se incorporarán en la Fase 4.
 
 ### 1.4 Hardware y mapa de pines congelado
 
@@ -71,7 +85,7 @@ El firmware ESP32 vigente es un prototipo TOTP. Conservar `initI2C`, `readRTC`, 
 | 23 | RGB azul, resistencia individual |
 | 33 | Libre; sin conexión ni función asignada |
 
-Encoder y botones `INPUT_PULLUP`, activos en bajo; encoder alimentado a 3,3 V. Verificar polaridad y secuencia de encoder y tipo de RGB (ánodo/cátodo común); parametrizar inversión. RGB con tres resistencias limitadoras (220 Ω disponibles, verificar corriente por canal). GPIO17 reservado a UART; GPIO32 reservado a SW. No utilizar pines flash ni strapping si se puede evitar. No cablear RX2, aunque el core lo configure internamente; asegurar que no interfiera con GPIO16 del RGB (inicializar UART con RX explícitamente deshabilitado si la API lo permite o asignar RX sin conexión a un GPIO libre, p. ej. GPIO34 sin pull-up; verificar compilación y pinmux).
+Encoder y botones `INPUT_PULLUP`, activos en bajo; encoder alimentado a 3,3 V. Usar RotaryEncoder para A/B y Bounce2 para los tres pulsadores, con polaridad explícita y eventos independientes; no configurar bibliotecas para pines distintos del mapa. Verificar polaridad y secuencia de encoder y tipo de RGB (ánodo/cátodo común); parametrizar inversión. RGB con tres resistencias limitadoras (220 Ω disponibles, verificar corriente por canal). GPIO17 reservado a UART; GPIO32 reservado a SW. No utilizar pines flash ni strapping si se puede evitar. No cablear RX2, aunque el core lo configure internamente; asegurar que no interfiera con GPIO16 del RGB (inicializar UART con RX explícitamente deshabilitado si la API lo permite o asignar RX sin conexión a un GPIO libre, p. ej. GPIO34 sin pull-up; verificar compilación y pinmux).
 
 | Mega pin | Señal / conexión |
 |---|---|
@@ -220,7 +234,7 @@ Solo eventos físicos aceptados, no consultas PC ni refrescos, renuevan inactivi
 ### 3.5 Concurrencia
 
 - Core 0: `TaskCrypto` (HMAC/TOTP/KDF, recibe jobs acotados) y `TaskRTC` (I2C cada 200 ms; único dueño del bus y ajustes RTC mediante cola).
-- Core 1: `TaskInput` (5 ms, debounce y encoder), `TaskState` (único escritor de estado y NVS), `TaskUART` (único escritor de UART0 y UART2, parser y publicación). Inicializar colas antes de iniciar tareas, verificar creación y usar esperas con timeout. `loop()` ocioso con delay; sin busy-wait ni `readStringUntil()` bloqueante en ruta operativa.
+- Core 1: `TaskInput` (objetivo 5 ms para botones con Bounce2, `update()` en cada pasada; RotaryEncoder `tick()` con frecuencia suficiente para no perder transiciones, medir y ajustar sondeo del encoder si es necesario sin cambiar GPIO ni temporizadores de seguridad), `TaskState` (único escritor de estado y NVS), `TaskUART` (único escritor de UART0 y UART2, parser y publicación). Inicializar colas antes de iniciar tareas, verificar creación y usar esperas con timeout. `loop()` ocioso con delay; sin busy-wait ni `readStringUntil()` bloqueante en ruta operativa.
 - Colas FreeRTOS de tamaño definido (propuesta: entradas 32, comandos 8, trabajos/resultados 4 cada una, snapshots longitud 1 con overwrite). Ante saturación que pueda perder evento de seguridad, cerrar sesión y reportar error. No transmitir un snapshot de TOTP obsoleto tras bloqueo: invalidar por generación y publicar estado bloqueado con prioridad. Tareas y colas no son aún implementación validada.
 
 ## 4. Endpoints y contratos de comunicación v1
@@ -261,7 +275,7 @@ Campos de aprovisionamiento hex de 40, 40, 32 y 64 caracteres respectivamente. E
 
 `code` seis dígitos ASCII, `remaining` decimal 1..30, `seconds` 1..300. Todos los textos se truncan/rellenan a 16 caracteres; ASCII. No enviar PIN completo ni claves. El usuario ve el dígito activo, por lo que la interfaz Mega es confiable en el prototipo. El Mega no necesita UART TX. Cada cambio de estado se transmite inmediatamente y cada segundo se reenvía la vista vigente, incluidos bloqueados y error. Los mensajes no válidos no refrescan el watchdog. El Mega arranca sin TOTP visible; borra LCD y apaga matriz tras 3 s sin trama válida o al expirar el código según su contador monotónico local (lo que ocurra primero). Un fallo I2C obliga a intentar recuperación del display y no se considera prueba de ocultación exitosa hasta que se vea físicamente. Mega muestra solo la última trama válida recibida y no conserva secretos en EEPROM. No implementar el antiguo formato `123456,29` en producción; mantenerlo solo en el sketch de respaldo.
 
-Barra: `columns = (8 * remaining + 29) / 30` con división entera. Para cada fila de matriz, construir máscara de columnas según orientación física, configurable. 30 s -> 8 columnas; 15 -> 4; 3 -> 1. Inicializar MAX7219 sin decode, scan limit 7, intensidad mínima, display test apagado, limpiar filas y salir de shutdown. Mantener CS alto en reposo; SPI modo 0, MSB-first, frecuencia conservadora. No mostrar TOTP durante PIN, bloqueo o confirmación HMAC.
+Barra: `columns = (8 * remaining + 29) / 30` con división entera. Para cada fila de matriz, construir máscara de columnas según orientación física, configurable. 30 s -> 8 columnas; 15 -> 4; 3 -> 1. Inicializar MAX7219 mediante MD_MAX72XX con SPI físico, un dispositivo y tipo de módulo configurable; verificar que quede sin decode, scan limit 7, intensidad mínima, display test apagado, filas limpias y fuera de shutdown. Usar su API de píxeles/filas/columnas para aplicar las máscaras; mantener CS alto en reposo y comprobar configuración SPI de la biblioteca. No usar el constructor de SPI por software. No mostrar TOTP durante PIN, bloqueo o confirmación HMAC.
 
 ### 4.3 Cliente Python y aprovisionamiento
 
@@ -291,29 +305,37 @@ Marcar una tarea solo cuando exista evidencia. `[x]` indica resultado reportado 
 ### Fase 0 — Preservar diagnóstico y congelar diseño (ambos)
 
 - [x] Validar plataforma ESP32, algoritmos, NVS, ambos cores, UART PC, RTC y LCD por Mega (resultados reportados).
-- [ ] Copiar sketches funcionales y logs/capturas reales a `tests/diagnostics` y `evidencias/laboratorio_previo` sin sobrescribir archivos existentes.
-- [ ] Inventariar repo y placas, cores, Arduino CLI, Python, drivers, materiales de protección, disponibilidad de fuente y autorización docente de arquitectura con dos MCUs.
-- [ ] Congelar pinmap, contratos v1 y parámetros con ambos integrantes; corregir conflictos de GPIO16/UART RX.
-- [ ] Crear estructura, README, .gitignore y comandos de verificación descritos en AGENTS.md.
+- [x] Copiar los dos sketches funcionales disponibles a `tests/diagnostics` y verificar la integridad de ambos respaldos.
+- [x] Conservar las capturas reales del laboratorio previo en `evidencias/laboratorio_previo`. Siete de los ocho JPG aportados documentan diagnósticos.
+- [ ] Recuperar el fuente del diagnóstico ESP32 extendido y los logs originales si se conservan por separado.
+- [x] Inventariar el repositorio y el entorno de compilación local; registrar versiones de herramientas, cores y bibliotecas en [documentacion/entorno.md](documentacion/entorno.md).
+- [x] Compilar los dos respaldos y las sondas de bibliotecas con sus respectivos FQBN. El verificador de Fase 0 terminó con código 0 en esta PC; resultados en [el registro de compilación](documentacion/entorno.md#resultados-locales).
+- [ ] Completar el inventario de placas finales, versiones de cores y bibliotecas del laboratorio, materiales de protección y fuente. Arduino IDE 2.3.8 es visible en las capturas.
+- [x] Registrar la autorización docente para las dos MCU y el acuerdo de ambos integrantes sobre el pinmap y los contratos v1, según confirmación del equipo el 10 de diciembre. Se comprobó la unicidad de los pines por placa; la sonda usa la opción de §1.4 con RX2 interno en GPIO34 sin cable y GPIO16 para RGB.
+- [x] Crear estructura de carpetas, README, .gitignore y comandos de verificación descritos en AGENTS.md.
 
-**Aceptación:** ambos sketches de respaldo compilan con sus placas respectivas; documentación de versiones y pinmap sin duplicados; no hay secretos reales en Git; contratos aprobados por el equipo. Diagnósticos conservados y resultados no inventados.
+Los puntos para completar en la PC y con las placas del laboratorio están en [documentacion/laboratorio.md](documentacion/laboratorio.md).
+
+**Aceptación:** ambos sketches de respaldo compilan con sus placas respectivas; documentación de versiones de cores y bibliotecas (incluidas transitivas), compilación de sketches mínimos de bibliotecas en sus placas y pinmap sin duplicados; no hay secretos reales en Git; contratos aprobados por el equipo. Diagnósticos conservados y resultados no inventados.
 
 ### Fase 1 — Motor criptográfico, RTC y persistencia (integrante 1)
 
-- [ ] Extraer `crypto`, `rtc`, `storage` del código validado.
-- [ ] Implementar clave parametrizada, PBKDF2, comparación constante y vector RFC; verificar TOTP de 64 bits y ceros iniciales.
-- [ ] Implementar registro NVS v1, validaciones y recuperación segura. Simular corte/reset con contador y penalización activos; probar errores de escritura.
-- [ ] Implementar RTC UTC con OSF, calendario válido y manejo de fallos; acceso por único dueño del bus.
+- [x] Extraer el cálculo TOTP del diagnóstico disponible, implementar `storage` según §3.2 y adaptar `rtc` a Wire/RTClib con las verificaciones de §1.2. Los sketches respaldados se conservan íntegros.
+- [x] Implementar clave parametrizada, PBKDF2 y comparación constante. Validar localmente los vectores RFC, TOTP de 64 bits y ceros iniciales. Compilar y enlazar el diagnóstico de mbedTLS para ESP32.
+- [x] Implementar registro NVS v1, validaciones y recuperación segura. Simular corte/reset con contador y penalización activos y errores de escritura.
+- [x] Implementar RTC UTC con OSF, BCD/calendario válido, timeout, ACK, lecturas completas y verificación posterior al ajuste. El sketch de Fase 1 accede al bus desde un solo contexto mediante Wire y RTClib/DateTime.
+- [ ] Ejecutar en el laboratorio el diagnóstico mbedTLS y las comprobaciones físicas de RTC/NVS descritas en [documentacion/laboratorio.md](documentacion/laboratorio.md). Resultados de compilación y host en [documentacion/entorno.md](documentacion/entorno.md#fase-1).
 
-**Aceptación:** RFC2202 HMAC caso `Hi There` con 20 bytes 0x0B -> `b617318655057264e28bc0b6fb378c8ef146be00`; TOTP con clave pública ASCII `12345678901234567890`: 59 -> 287082, 1111111109 -> 081804, 1111111111 -> 050471, 1234567890 -> 005924, 2000000000 -> 279037, 20000000000 -> 353130. Verificar PBKDF2 y CRC contra Python; blob exacto 108 bytes y roundtrip; registro alterado/ausente y fallo escritura no desbloquean; RTC inválido no emite OTP. Pruebas nativas usan código C++ real, no solo reimplementaciones Python.
+**Aceptación:** RFC2202 HMAC caso `Hi There` con 20 bytes 0x0B -> `b617318655057264e28bc0b6fb378c8ef146be00`; TOTP con clave pública ASCII `12345678901234567890`: 59 -> 287082, 1111111109 -> 081804, 1111111111 -> 050471, 1234567890 -> 005924, 2000000000 -> 279037, 20000000000 -> 353130. Verificar PBKDF2 y CRC contra Python; blob exacto 108 bytes y roundtrip; registro alterado/ausente y fallo escritura no desbloquean; RTC inválido no emite OTP; simular NACK, lectura corta, timeout, OSF activo, BCD/fecha inválidos y ajuste sin confirmación de escritura/lectura; ninguno produce snapshot válido ni éxito de sincronización. Pruebas nativas usan código C++ real, no solo reimplementaciones Python.
 
 ### Fase 2 — Seguridad local y máquina de estados (integrante 1)
 
-- [ ] Implementar eventos de encoder, debounce de botones, PIN y cancelación; parametrizar inversión RGB y alertas visuales no bloqueantes.
-- [ ] Implementar estados, penalización progresiva, expiración, bloqueo por inactividad y config física.
-- [ ] Integrar NVS, sesión y reglas de autorización física; borrar buffers al bloquear.
+- [x] Integrar RotaryEncoder y Bounce2 en `input`, con giro y flancos de los tres pulsadores, y RGB parametrizable. Compilar con las bibliotecas reales y probar el adaptador con entradas simuladas.
+- [x] Implementar y probar localmente los estados, penalización progresiva con reinicio, expiración, inactividad y gesto físico de CONFIG.
+- [x] Integrar NVS, sesión, confirmación física e invalidación de resultados tardíos en la máquina de estados. Borrar los búferes de PIN y verificar que la vista de TOTP se habilita solo durante una sesión autorizada con RTC válido.
+- [ ] Ejecutar [las comprobaciones físicas de Fase 2](documentacion/laboratorio.md#comprobaciones-físicas-de-fase-2). Probar la confirmación de extremo a extremo cuando exista el enlace de la Fase 3.
 
-**Aceptación:** arranque bloqueado o penalizado; PIN correcto accede, incorrecto no; tres fallos activan 30 s, tres adicionales 60 s, luego 120/240/300 s; reinicio no elimina penalización; PIN correcto restablece nivel; cancelar e inactividad de 60 s bloquean según estado; botón mantenido antes de un reto no confirma; comandos seriales no simulan presencia; ningún TOTP visible en estados no autorizados.
+**Aceptación:** arranque bloqueado o penalizado; PIN correcto accede, incorrecto no; tres fallos activan 30 s, tres adicionales 60 s, luego 120/240/300 s; reinicio no elimina penalización; PIN correcto restablece nivel; cancelar e inactividad de 60 s bloquean según estado; rebotes no duplican dígitos ni eventos; giro en ambos sentidos y pulsación/liberación funcionan; botón mantenido antes de un reto no confirma (requiere liberación y nuevo flanco válido); comandos seriales no simulan presencia; ningún TOTP visible en estados no autorizados.
 
 ### Fase 3 — Multitarea ESP32 y protocolo de seguridad (integrante 1)
 
@@ -325,11 +347,11 @@ Marcar una tarea solo cuando exista evidencia. `[x]` indica resultado reportado 
 
 ### Fase 4 — Firmware Mega e interfaz (integrante 2; en paralelo con 1–3)
 
-- [ ] Preservar TWI/LCD que funcionaron; escanear LCD y mantener dirección configurable.
+- [ ] Preservar TWI/LCD que funcionaron en diagnósticos; integrar Wire + hd44780_I2Cexp en firmware final, detectar LCD, permitir dirección configurable y comprobar `begin(16,2)` y errores de escritura/timeout disponibles en la versión instalada. No considerar éxito una pantalla que no se haya inicializado.
 - [ ] Implementar parser v1 y cada vista, caducidad local, recuperación de LCD y timeout 3 s.
-- [ ] Driver MAX7219 SPI, máscara, orientación y patrones; iniciar con brillo mínimo.
+- [ ] Integrar MD_MAX72XX con SPI físico en `matrix_driver`, máscaras, orientación y patrones; iniciar con brillo mínimo. Mantener bibliotecas encapsuladas y lógica de máscaras comprobable en host.
 
-**Aceptación:** compila sketch Mega; harness alimenta todas las tramas y verifica vistas/máscaras; 30/15/3 s -> 8/4/1 columnas; formato incorrecto no refresca watchdog; sin mensajes durante 3 s o vencimiento local se elimina código; al bloquear/cancelar no queda OTP en interfaz; no almacena claves.
+**Aceptación:** compila sketch Mega con bibliotecas fijadas; el adaptador LCD maneja fallo de inicialización/escritura y recuperación sin bloquear indefinidamente; selección SPI físico comprobable en código; harness alimenta todas las tramas y verifica vistas/máscaras; 30/15/3 s -> 8/4/1 columnas; formato incorrecto no refresca watchdog; sin mensajes durante 3 s o vencimiento local se elimina código; al bloquear/cancelar no queda OTP en interfaz; no almacena claves.
 
 ### Fase 5 — Cliente Python (integrante 2; paralelo)
 
@@ -341,7 +363,7 @@ Marcar una tarea solo cuando exista evidencia. `[x]` indica resultado reportado 
 
 ### Fase 6 — Verificación en casa y preparación del montaje (ambos)
 
-- [ ] Ejecutar compilación de ambos sketches, `pytest` y tests nativos con HAL falsos; simulación Wokwi si es útil para GPIO/encoder/UI (no presupone soporte DS3231 ni enlace dual exacto).
+- [ ] Ejecutar compilación de ambos sketches con versiones de bibliotecas fijadas, `pytest` y tests nativos con HAL falsos; simulación Wokwi si es útil para GPIO/encoder/UI (no presupone soporte DS3231 ni enlace dual exacto).
 - [ ] Preparar diagrama de conexiones, esquema eléctrico con alimentación y alertas visuales; lista de materiales, USB y fuente adecuada; guardar ejecutables y sketches de respaldo.
 - [ ] Preparar cronograma, guion de exposición, informe preliminar y checklist de pruebas.
 
@@ -382,7 +404,7 @@ El enunciado `PROYECTO_ENUNCIADO.pdf` (página 1) exige investigación/definici�
 - [ ] Introducción, problema, objetivos, requerimientos funcionales/no funcionales, fundamentos HMAC/TOTP, justificación de componentes.
 - [ ] Arquitectura, mapa de pines, esquema eléctrico, máquina de estados, modelo de datos, protocolos, implementación de ambos firmwares y cliente.
 - [ ] Tabla de resultados reales de pruebas internas y finales; benchmark HMAC por tamaño (8, 64, 256, 1024 bytes, 1000 repeticiones según diagnóstico), tiempo medio/mín/máx y ciclos; comparar 80/160/240 MHz solo si hay datos reales de esas frecuencias. Explicar T=ciclos/frecuencia y limitaciones de medir con interrupciones. Configuración SHA hardware no demuestra por sí sola aceleración integral de HMAC; no afirmar comparación HW/SW si no se hicieron dos builds controlados.
-- [ ] Análisis de Arquitectura del computador: 8 vs 32 bits, FreeRTOS y colas, jerarquía de memoria/NVS, UART/TWI/SPI, BCD, temporización y aceleración SHA.
+- [ ] Análisis de Arquitectura del computador: 8 vs 32 bits, FreeRTOS y colas, jerarquía de memoria/NVS, UART/TWI/SPI, BCD, temporización y aceleración SHA. Explicar cómo Wire/SPI y bibliotecas de periféricos abstraen los controladores físicos; utilizar diagnósticos de bajo nivel preservados como evidencia, sin atribuir su implementación directa al firmware final.
 - [ ] Conclusiones, limitaciones (NVS no cifrada, PIN corto, USB no air-gap estricto, UART sin margen garantizado, batería/fuente) y mejoras (adaptación de niveles, protección de claves, firmas asimétricas y hardware certificado).
 - [ ] Preparar manual de compilación, montaje, aprovisionamiento, uso y recuperación segura. Subir código, informe, diagramas y evidencias saneadas a una carpeta Drive y comprobar enlace de lectura para docente.
 
@@ -402,3 +424,12 @@ Integrante 1: fases 1–3, ESP32 y seguridad. Integrante 2: fases 4–5, Mega, P
 - Arduino CLI: https://docs.arduino.cc/arduino-cli/commands-reference/arduino-cli_compile
 - Arduino-ESP32 board ID de referencia (3.3.0, no versión instalada confirmada): https://github.com/espressif/arduino-esp32/blob/3.3.0/boards.txt
 - Consultar datasheets de DS3231, MAX7219, PCF8574, HD44780, ESP32 y ATmega2560 según variantes físicas; usar documentación ESP-IDF compatible con el core instalado.
+
+- Wire ESP32: https://docs.espressif.com/projects/arduino-esp32/en/latest/api/i2c.html
+- Wire AVR (implementación y timeout): https://github.com/arduino/ArduinoCore-avr/tree/master/libraries/Wire
+- RTClib y driver DS3231: https://github.com/adafruit/RTClib ; https://github.com/adafruit/RTClib/blob/master/src/RTC_DS3231.cpp
+- Adafruit BusIO: https://github.com/adafruit/Adafruit_BusIO
+- hd44780: https://github.com/duinoWitchery/hd44780
+- MD_MAX72XX (SPI físico): https://majicdesigns.github.io/MD_MAX72XX/page_connect.html
+- RotaryEncoder: https://github.com/mathertel/RotaryEncoder
+- Bounce2: https://github.com/thomasfredericks/Bounce2

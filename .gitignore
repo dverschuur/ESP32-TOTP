@@ -1,0 +1,22 @@
+.tools/
+.venv/
+__pycache__/
+.pytest_cache/
+build/
+*.pyc
+*.o
+*.elf
+*.hex
+*.bin
+*.exe
+
+# Material privado local de aprovisionamiento y recuperación.
+private/
+privado/
+secrets/
+credentials/
+.env
+.env.*
+*.private.json
+*.key
+*.pem
