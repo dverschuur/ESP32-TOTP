@@ -4,6 +4,8 @@ import struct
 import zlib
 from pathlib import Path
 
+from cliente_python.protocol import auth_mac
+from cliente_python.provision import derive_pin_verifier
 from conftest import run_checked
 
 
@@ -12,8 +14,11 @@ def test_rfc_vectors_and_python_interoperability(phase1_harness: Path) -> None:
     assert lines[0] == "b617318655057264e28bc0b6fb378c8ef146be00"
     assert lines[1] == hmac.new(bytes(range(20)), b"TOKEN-HSM:v1:" + bytes(range(24)),
                                 "sha1").hexdigest()
+    assert lines[1] == auth_mac(bytes(range(20)), bytes(range(8)).hex(),
+                               bytes(range(8, 24)).hex()).hex()
     assert lines[2] == hashlib.pbkdf2_hmac("sha256", b"0123", bytes(range(16)),
                                            10_000, 32).hex()
+    assert lines[2] == derive_pin_verifier("0123", bytes(range(16))).hex()
 
     known = {
         59: "287082",

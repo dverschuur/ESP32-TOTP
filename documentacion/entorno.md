@@ -125,6 +125,14 @@ El harness usa el sketch real y sustitutos de UART, Wire, LCD y matriz. Comprueb
 
 La detección del LCD sondea los rangos de direcciones que admite la biblioteca y entrega una dirección explícita a hd44780_I2Cexp. Esto evita el índice de autodetección que la versión 1.3.2 incrementa al reintentar. Los reintentos se espacian 1 s y Wire limita cada operación I²C a 25 ms. La recuperación comprueba la última vista vigente antes de escribir al LCD. El montaje y el resultado visible cuando el LCD pierde I²C quedan pendientes. La matriz se configura inicialmente como FC16 con rotación de 0° e intensidad 0. [Checklist de laboratorio](laboratorio.md#comprobaciones-físicas-de-fase-4).
 
+### Fase 5
+
+El verificador de partida con `-Fase0 -Fase1 -Fase3` terminó con código 0 y 22 pruebas. Tras integrar el cliente, el mismo comando terminó con código 0, ocho compilaciones y 57 pruebas aprobadas. El cliente usa pyserial 3.5. `pip check` informó que las dependencias estaban satisfechas. Las tres CLI muestran ayuda sin abrir el puerto.
+
+Las pruebas de Python simulan el transporte y el reloj monotónico. Verifican correlación por id, el plazo fijo de 20 s, errores del token, `PENDING` previo a la respuesta positiva y rechazo de MAC incorrecto o anterior. Las pruebas comparan el MAC y el verificador PBKDF2 con los resultados del firmware C++ ejecutado en host. Ambas fuentes TOTP generan una trama de 206 bytes antes de LF.
+
+El respaldo contiene la semilla Base32 y la clave de verificación HMAC. Se guarda de forma exclusiva antes de transmitir `PROVISION`. En Windows se crea con una DACL protegida para el usuario y la prueba lee la ACL real del SO. En POSIX la creación solicita modo 0600. Las tramas de aprovisionamiento de las pruebas usan fixtures públicas o claves efímeras. Quedan pendientes la apertura del puerto en placa, las pruebas de presencia física y las demostraciones TOTP del [checklist de laboratorio](laboratorio.md#comprobaciones-físicas-de-fase-5).
+
 ## Revisión del mapa y del montaje
 
 Se extrajeron los números de cada tabla de §1.4 y se comprobó su unicidad por placa. ESP32 tiene once GPIO asignados y GPIO33 libre. Mega usa D19, D20, D21, D51, D52 y D53. La sonda compila la opción prevista en el plan de usar RX2 interno en GPIO34 sin cable y TX2 en GPIO17, dejando GPIO16 para rojo. En el core 3.3.0, `HardwareSerial::begin` pasa los pines explícitos a `uartBegin` y la HAL los asigna por `uartSetPins`. El respaldo conserva la llamada histórica con RX en `-1`. Verificar el pinmux y el RGB durante el montaje.

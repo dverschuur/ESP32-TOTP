@@ -357,9 +357,10 @@ Los puntos para completar en la PC y con las placas del laboratorio están en [d
 
 ### Fase 5 — Cliente Python (integrante 2; paralelo)
 
-- [ ] Implementar CLI status/auth, generación de reto y verificación, aprovisionador con `--totp-source generate|import` según sección 4.3 y sync UTC. Mantener HSM en terminal, sin aplicaciones adicionales.
-- [ ] Simular puerto con fake serial/transport, respuestas tardías, errores, id equivocado y MAC incorrecto. Probar generación/exportación Base32 e importación con fixtures públicas: equivalencia de bytes, minúsculas y espacios, rechazo de alfabeto y longitud incorrectos, y ausencia de envío PROVISION ante error.
-- [ ] Preparar dependencias pip, instrucciones de ejecución y claves privadas de demostración fuera del repo.
+- [x] Implementar y verificar localmente las CLI de terminal `status` y `auth`, el aprovisionador con `--totp-source generate|import` y el ajuste UTC en CONFIG según §4.3.
+- [x] Probar transporte simulado, plazos, id y MAC incorrectos, cancelación y falta de confirmación. Verificar ambas fuentes TOTP con fixtures públicas, el respaldo Base32 y el rechazo de entradas inválidas antes de `PROVISION`.
+- [x] Verificar las dependencias pip e incluir instrucciones para crear y recuperar el respaldo privado. Comprobar la ACL con una fixture en Windows.
+- [ ] Ejecutar las [pruebas físicas de Fase 5](documentacion/laboratorio.md#comprobaciones-físicas-de-fase-5) con unidades y credenciales de prueba autorizadas, incluidas la desviación UTC y las demostraciones TOTP externas.
 
 **Aceptación:** CLI `--help` funciona; `pytest` comprueba éxito, falta de confirmación, cancelación, timeout, id/MAC incorrecto y repetición de MAC antiguo con nonce nuevo; claves distintas y verificador PBKDF2 interoperables; ambos modos producen `totp_hex` de 40 caracteres que representa exactamente los bytes de la semilla y preservan el contrato v1; exportación Base32 recuperable en fichero privado; fixtures inválidas no envían PROVISION; ninguna clave real en archivos versionados ni logs. HMAC cross-language sobre exactamente los mismos bytes.
 
