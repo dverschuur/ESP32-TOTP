@@ -1,6 +1,6 @@
 # Token criptográfico ESP32 + Arduino Mega
 
-El repositorio está en la Fase 5 de [plan.md](plan.md). El ESP32 integra la seguridad local y los enlaces seriales v1. El Mega presenta las vistas en el LCD y la matriz MAX7219. El cliente de terminal consulta estado, verifica retos HMAC, aprovisiona el token y sincroniza el RTC.
+El repositorio está en la Fase 6 de [plan.md](plan.md). El ESP32 integra la seguridad local y los enlaces seriales v1. El Mega presenta las vistas en el LCD y la matriz MAX7219. El cliente de terminal consulta estado, verifica retos HMAC, aprovisiona el token y sincroniza el RTC.
 
 ## Qué sketch corresponde a cada placa
 
@@ -89,4 +89,6 @@ Después del aprovisionamiento, desbloquea el token con su PIN. Para sincronizar
 .\.venv\Scripts\python.exe -m cliente_python.client --port $tokenPort auth --key-file $tokenBackup
 ```
 
-[Checklist para la próxima visita al laboratorio](documentacion/laboratorio.md).
+## Preparación del laboratorio
+
+El [paquete de Fase 6](documentacion/preparacion_laboratorio.md) reúne los diagramas, materiales, cronograma y guion. El script `scripts/prepare_lab.ps1` compila y genera un ZIP local con fuentes, binarios y sus sumas SHA-256. El [informe preliminar](documentacion/informe.md) registra el trabajo y el [checklist de laboratorio](documentacion/laboratorio.md) lista las comprobaciones físicas pendientes.

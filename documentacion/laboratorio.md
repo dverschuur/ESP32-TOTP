@@ -2,6 +2,12 @@
 
 La compilación local y las pruebas de host están registradas en [entorno.md](entorno.md). Usar esta lista para anotar fecha, unidad, herramienta, resultado y evidencia de cada comprobación física.
 
+## Antes del montaje
+
+- [ ] Copiar el ZIP generado por `scripts/prepare_lab.ps1` a un medio local y cotejar los archivos con `SHA256SUMS.txt`. Confirmar que el IDE, las bibliotecas fijadas y el entorno Python están disponibles en la PC del laboratorio.
+- [ ] Revisar el [plan de preparación](preparacion_laboratorio.md), el [esquema eléctrico](diagramas/esquema_electrico.md) y la lista de materiales. Anotar qué fuente, adaptación UART y batería se usarán.
+- [ ] Confirmar unidades autorizadas para carga y aprovisionamiento de prueba. Identificar el firmware operativo y reservar los diagnósticos para los ensayos que los requieren.
+
 ## Inventario de Fase 0
 
 - [ ] Registrar modelo y revisión de cada placa final, opción ESP32-WROOM-DA, procesador ATmega2560 y puerto COM detectado en la PC del laboratorio.

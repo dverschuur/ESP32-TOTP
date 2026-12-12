@@ -377,6 +377,52 @@ def test_time_uses_pc_utc_and_requires_matching_ack(
     assert not invalid.writes
 
 
+def test_hello_rejects_incompatible_version() -> None:
+    class OlderSerial(FakeSerial):
+        def write(self, data: bytes) -> int:
+            request_id = data.decode("ascii").strip().split(",")[1]
+            self.writes.append(data)
+            self.feed(f"HELLO,{request_id},0\n")
+            return len(data)
+
+    port = OlderSerial()
+    with pytest.raises(ClientError, match="protocolo v1"):
+        ProtocolClient(port, port.clock).hello()
+
+
+@pytest.mark.parametrize("status", ["LOCKED,2", "UNRECOGNIZED,1"])
+def test_status_rejects_invalid_fields(status: str) -> None:
+    def handler(port: FakeSerial, _verb: str, request_id: str, _fields: list[str]) -> None:
+        port.feed(f"STATUS,{request_id},{status}\n")
+
+    port = FakeSerial(handler)
+    with pytest.raises(ClientError, match="STATUS inválida"):
+        ProtocolClient(port, port.clock).status()
+
+
+@pytest.mark.parametrize("command", ["PROVISION", "TIME"])
+@pytest.mark.parametrize("reply_error", ["no_pending", "wrong_verb"])
+def test_config_commands_reject_unconfirmed_or_mismatched_ack(
+    command: str, reply_error: str,
+) -> None:
+    other = "TIME" if command == "PROVISION" else "PROVISION"
+
+    def handler(port: FakeSerial, verb: str, request_id: str, _fields: list[str]) -> None:
+        assert verb == command
+        if reply_error == "wrong_verb":
+            port.feed(f"PENDING,{request_id}\nOK,{request_id},{other}\n")
+        else:
+            port.feed(f"OK,{request_id},{command}\n")
+
+    port = FakeSerial(handler)
+    token = ProtocolClient(port, port.clock)
+    with pytest.raises(ClientError, match="PENDING|respuesta inválida"):
+        if command == "PROVISION":
+            token.provision(ProvisionMaterial(TOTP, HMAC, SALT, bytes(32)), lambda: None)
+        else:
+            token.set_time(EPOCH, lambda: None)
+
+
 def test_busy_port_and_short_write_exit_nonzero(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
 ) -> None:

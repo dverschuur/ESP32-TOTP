@@ -366,9 +366,10 @@ Los puntos para completar en la PC y con las placas del laboratorio están en [d
 
 ### Fase 6 — Verificación en casa y preparación del montaje (ambos)
 
-- [ ] Ejecutar compilación de ambos sketches con versiones de bibliotecas fijadas, `pytest` y tests nativos con HAL falsos; simulación Wokwi si es útil para GPIO/encoder/UI (no presupone soporte DS3231 ni enlace dual exacto).
-- [ ] Preparar diagrama de conexiones, esquema eléctrico con alimentación y alertas visuales; lista de materiales, USB y fuente adecuada; guardar ejecutables y sketches de respaldo.
-- [ ] Preparar cronograma, guion de exposición, informe preliminar y checklist de pruebas.
+- [x] Compilar ambos firmwares y los diagnósticos con versiones fijadas. Ejecutar `pytest` y los tests nativos con HAL falsas. Registrar los [resultados locales](documentacion/entorno.md#fase-6).
+- [x] Preparar el [diagrama de conexiones](documentacion/diagramas/conexiones.md), el [esquema eléctrico](documentacion/diagramas/esquema_electrico.md) y la [lista de materiales](documentacion/preparacion_laboratorio.md#materiales-y-herramientas). La disponibilidad y las mediciones de fuente se comprobarán en laboratorio.
+- [x] Guardar los ocho builds y las fuentes de respaldo en un ZIP local. Verificar integridad del ZIP y sumas SHA-256.
+- [x] Preparar [cronograma, guion y matriz de casos negativos](documentacion/preparacion_laboratorio.md), [informe preliminar](documentacion/informe.md) y [checklist físico](documentacion/laboratorio.md).
 
 **Aceptación:** comandos de AGENTS.md exitosos, sin hardware requerido; al menos un test negativo por contrato/estado sensible; ningún blocker ocultado; documentación incluye límites físicos de simulación y lista de pruebas por ejecutar. Si no se pueden instalar toolchains, declarar verificación bloqueada y resolver antes del montaje, no afirmar que compiló.
 

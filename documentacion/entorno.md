@@ -133,6 +133,16 @@ Las pruebas de Python simulan el transporte y el reloj monotónico. Verifican co
 
 El respaldo contiene la semilla Base32 y la clave de verificación HMAC. Se guarda de forma exclusiva antes de transmitir `PROVISION`. En Windows se crea con una DACL protegida para el usuario y la prueba lee la ACL real del SO. En POSIX la creación solicita modo 0600. Las tramas de aprovisionamiento de las pruebas usan fixtures públicas o claves efímeras. Quedan pendientes la apertura del puerto en placa, las pruebas de presencia física y las demostraciones TOTP del [checklist de laboratorio](laboratorio.md#comprobaciones-físicas-de-fase-5).
 
+### Fase 6
+
+El verificador de partida con `-Fase0 -Fase1 -Fase3` repitió la comprobación de Fase 5 con código 0, ocho compilaciones y 57 pruebas. La revisión de contratos añadió siete casos de rechazo sin cambios de firmware ni protocolo. Las pruebas dirigidas al cliente informaron 42 casos correctos. La [matriz de casos negativos](preparacion_laboratorio.md#cobertura-local-de-comportamientos-sensibles) indica las pruebas de cada contrato y la cobertura de estados.
+
+`powershell -NoProfile -File scripts/prepare_lab.ps1` terminó con código 0. Pasaron ocho compilaciones y 64 pruebas. El ESP32 operativo ocupó 366995 bytes de programa y 25592 bytes de variables globales. El Mega operativo ocupó 17840 y 1121 bytes, respectivamente.
+
+El ZIP local `build/fase6/laboratorio-20261212-180343700.zip` contiene ambos firmwares, seis builds de diagnóstico, fuentes, documentación y el log de verificación. Se comprobó el CRC del ZIP, las sumas SHA-256 de 133 archivos y la igualdad de los sketches de respaldo con el repositorio.
+
+El procedimiento de Fase 6 usa compilación cruzada y pruebas nativas con HAL falsas. La simulación de Wokwi era opcional. El comportamiento eléctrico, el enlace real entre placas, las mediciones y las pruebas con autenticadores permanecen en el [checklist de laboratorio](laboratorio.md).
+
 ## Revisión del mapa y del montaje
 
 Se extrajeron los números de cada tabla de §1.4 y se comprobó su unicidad por placa. ESP32 tiene once GPIO asignados y GPIO33 libre. Mega usa D19, D20, D21, D51, D52 y D53. La sonda compila la opción prevista en el plan de usar RX2 interno en GPIO34 sin cable y TX2 en GPIO17, dejando GPIO16 para rojo. En el core 3.3.0, `HardwareSerial::begin` pasa los pines explícitos a `uartBegin` y la HAL los asigna por `uartSetPins`. El respaldo conserva la llamada histórica con RX en `-1`. Verificar el pinmux y el RGB durante el montaje.
