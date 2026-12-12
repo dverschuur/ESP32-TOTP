@@ -63,3 +63,15 @@ def phase3_harness(tmp_path_factory: pytest.TempPathFactory, native_compiler: st
         "-lcrypto", "-o", str(output),
     ])
     return output
+
+
+@pytest.fixture(scope="session")
+def mega_harness(tmp_path_factory: pytest.TempPathFactory, native_compiler: str) -> Path:
+    output = tmp_path_factory.mktemp("phase4") / "mega_lcd.exe"
+    run_checked([
+        native_compiler, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror",
+        "-I", "tests/native/hal", "-I", "firmware_mega", "tests/native/mega_lcd.cpp",
+        "firmware_mega/display_protocol.cpp", "firmware_mega/lcd_driver.cpp",
+        "firmware_mega/matrix_driver.cpp", "-o", str(output),
+    ])
+    return output

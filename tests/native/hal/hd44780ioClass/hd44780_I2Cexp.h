@@ -7,18 +7,21 @@ inline TwoWire Wire;
 
 class hd44780_I2Cexp {
  public:
-  explicit hd44780_I2Cexp(uint8_t address) { assert(address == 0); }
+  explicit hd44780_I2Cexp(uint8_t address) : address_(address) {
+    assert(address != 0);
+  }
 
   int begin(uint8_t columns, uint8_t rows) {
     assert(columns == 16 && rows == 2);
     ++attempts;
-    return !connected;
+    address_used = address_;
+    return fail_begin || address_ != Wire.lcd_address;
   }
   int setCursor(uint8_t column, uint8_t row) {
     assert(column == 0 && row < 2);
     row_ = row;
     lines[row].clear();
-    return !connected;
+    return fail_cursor || address_ != Wire.lcd_address;
   }
   size_t write(uint8_t character) {
     if (fail_write) {
@@ -30,11 +33,14 @@ class hd44780_I2Cexp {
     return 1;
   }
 
-  bool connected = true;
-  bool fail_write = false;
-  unsigned attempts = 0;
-  std::string lines[2];
+  static inline bool fail_begin = false;
+  static inline bool fail_cursor = false;
+  static inline bool fail_write = false;
+  static inline unsigned attempts = 0;
+  static inline uint8_t address_used = 0;
+  static inline std::string lines[2];
 
  private:
   uint8_t row_ = 0;
+  uint8_t address_;
 };

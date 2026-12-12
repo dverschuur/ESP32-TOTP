@@ -66,7 +66,7 @@ Las bibliotecas externas anteriores son la selección inicial del enfoque C; fij
 | Coincidencia con Google Authenticator, importación de semilla externa y persistencia del RTC sin USB | No confirmadas todavía. |
 | Firmware integrado, PIN, bloqueo progresivo, autorización física, cliente definitivo, matriz, RGB y montaje con unidades finales | Pendientes. |
 
-Los sketches que se probaron en la Fase 0 se conservan íntegros bajo `tests/diagnostics/`. El ESP32 en desarrollo integra los módulos de seguridad local, tareas en ambos núcleos y publicación serial v1. Sus resultados de ejecución en placa están pendientes. El sketch transitorio del Mega conserva la recepción del prototipo y controla el LCD mediante Wire y `hd44780_I2Cexp`. El parser v1 y la matriz MD_MAX72XX con SPI físico se incorporarán en la Fase 4.
+Los sketches que se probaron en la Fase 0 se conservan íntegros bajo `tests/diagnostics/`. El ESP32 en desarrollo integra los módulos de seguridad local, tareas en ambos núcleos y publicación serial v1. El Mega integra el parser v1, el LCD mediante Wire y `hd44780_I2Cexp`, y la matriz MD_MAX72XX mediante SPI físico. Sus resultados de ejecución conjunta en placa están pendientes.
 
 ### 1.4 Hardware y mapa de pines congelado
 
@@ -348,9 +348,10 @@ Los puntos para completar en la PC y con las placas del laboratorio están en [d
 
 ### Fase 4 — Firmware Mega e interfaz (integrante 2; en paralelo con 1–3)
 
-- [ ] Preservar TWI/LCD que funcionaron en diagnósticos; integrar Wire + hd44780_I2Cexp en firmware final, detectar LCD, permitir dirección configurable y comprobar `begin(16,2)` y errores de escritura/timeout disponibles en la versión instalada. No considerar éxito una pantalla que no se haya inicializado.
-- [ ] Implementar parser v1 y cada vista, caducidad local, recuperación de LCD y timeout 3 s.
-- [ ] Integrar MD_MAX72XX con SPI físico en `matrix_driver`, máscaras, orientación y patrones; iniciar con brillo mínimo. Mantener bibliotecas encapsuladas y lógica de máscaras comprobable en host.
+- [x] Conservar los diagnósticos TWI/LCD e integrar Wire y hd44780_I2Cexp. Probar en host dirección explícita y detección, fallo de `begin(16,2)`, errores de escritura y recuperación con reintento acotado.
+- [x] Implementar y verificar localmente el parser v1 y todas las vistas, caducidad de TOTP, timeout de 3 s y rechazo de tramas inválidas sin renovar el watchdog.
+- [x] Compilar MD_MAX72XX con SPI físico y probar en host el brillo inicial configurado, las máscaras, la orientación y los patrones.
+- [ ] Ejecutar las [comprobaciones físicas de Fase 4](documentacion/laboratorio.md#comprobaciones-físicas-de-fase-4), incluido el enlace entre ESP32 y Mega y el comportamiento del LCD ante una pérdida real de I²C.
 
 **Aceptación:** compila sketch Mega con bibliotecas fijadas; el adaptador LCD maneja fallo de inicialización/escritura y recuperación sin bloquear indefinidamente; selección SPI físico comprobable en código; harness alimenta todas las tramas y verifica vistas/máscaras; 30/15/3 s -> 8/4/1 columnas; formato incorrecto no refresca watchdog; sin mensajes durante 3 s o vencimiento local se elimina código; al bloquear/cancelar no queda OTP en interfaz; no almacena claves.
 

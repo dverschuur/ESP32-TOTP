@@ -21,7 +21,7 @@ class TwoWire {
   }
 
   void setTimeOut(uint16_t duration) { timeout_ms = duration; }
-  void beginTransmission(uint8_t address) { assert(address == 0x68); }
+  void beginTransmission(uint8_t address) { tx_address = address; }
   size_t write(uint8_t value) {
     selected_reg = value;
     return reg_size;
@@ -29,6 +29,14 @@ class TwoWire {
   size_t write(const uint8_t*, size_t size) { return short_write ? size - 1 : size; }
   uint8_t endTransmission(bool stop = true) {
     sent_stop = stop;
+    if (tx_address != 0x68) {
+      ++probes;
+      if (probe_timeout) {
+        timed_out = true;
+        return 5;
+      }
+      return tx_address == lcd_address ? 0 : 2;
+    }
     return transmission_status;
   }
   size_t requestFrom(uint8_t address, size_t, bool stop) {
@@ -46,6 +54,10 @@ class TwoWire {
   uint32_t timeout_us = 0;
   bool timed_out = false;
   uint8_t transmission_status = 0;
+  uint8_t tx_address = 0;
+  uint8_t lcd_address = 0;
+  unsigned probes = 0;
+  bool probe_timeout = false;
   uint8_t selected_reg = 0;
   size_t reg_size = 1;
   size_t received = 0;

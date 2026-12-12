@@ -117,6 +117,14 @@ En el ESP32, TaskCrypto y TaskRTC se fijan al núcleo 0. TaskInput, TaskState y 
 
 La compilación de diagnóstico de núcleos se genera en `build/fase3_cores/`. El [checklist de laboratorio](laboratorio.md#comprobaciones-físicas-de-fase-3) distingue este build del operativo y deja pendientes la ejecución física, la captura UART2, las mediciones de tiempo y las pruebas con placas y periféricos.
 
+### Fase 4
+
+El verificador con `-Fase0 -Fase1 -Fase3` terminó con código 0 y 19 pruebas antes del cambio del Mega. Después de integrar la interfaz, el mismo comando terminó con código 0, ocho compilaciones y 22 pruebas aprobadas. El Mega compiló para ATmega2560 con Arduino AVR 1.8.8, Wire y SPI 1.0, hd44780 1.3.2 y MD_MAX72XX 3.5.1. Ocupó 17840 bytes de programa y 1121 bytes de variables globales.
+
+El harness usa el sketch real y sustitutos de UART, Wire, LCD y matriz. Comprueba cada vista de §4.2, fragmentación y CRLF, límite de 64 bytes, descarte y resincronización, expiración de TOTP y watchdog de 3 s con rollover. En una secuencia continua de tramas TOTP con el mismo código, el heartbeat puede acortar el plazo local y solo lo reinicia si ya expiró y el tiempo anunciado aumenta. También verifica fallos y recuperación del LCD, así como máscaras de 8/4/1 columnas, reloj de arena, marca, X y rotaciones de matriz.
+
+La detección del LCD sondea los rangos de direcciones que admite la biblioteca y entrega una dirección explícita a hd44780_I2Cexp. Esto evita el índice de autodetección que la versión 1.3.2 incrementa al reintentar. Los reintentos se espacian 1 s y Wire limita cada operación I²C a 25 ms. La recuperación comprueba la última vista vigente antes de escribir al LCD. El montaje y el resultado visible cuando el LCD pierde I²C quedan pendientes. La matriz se configura inicialmente como FC16 con rotación de 0° e intensidad 0. [Checklist de laboratorio](laboratorio.md#comprobaciones-físicas-de-fase-4).
+
 ## Revisión del mapa y del montaje
 
 Se extrajeron los números de cada tabla de §1.4 y se comprobó su unicidad por placa. ESP32 tiene once GPIO asignados y GPIO33 libre. Mega usa D19, D20, D21, D51, D52 y D53. La sonda compila la opción prevista en el plan de usar RX2 interno en GPIO34 sin cable y TX2 en GPIO17, dejando GPIO16 para rojo. En el core 3.3.0, `HardwareSerial::begin` pasa los pines explícitos a `uartBegin` y la HAL los asigna por `uartSetPins`. El respaldo conserva la llamada histórica con RX en `-1`. Verificar el pinmux y el RGB durante el montaje.

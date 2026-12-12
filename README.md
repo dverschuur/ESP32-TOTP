@@ -1,6 +1,6 @@
 # Token criptográfico ESP32 + Arduino Mega
 
-El repositorio está en la Fase 3 de [plan.md](plan.md). El ESP32 integra la seguridad local, las tareas FreeRTOS y los enlaces seriales v1. El receptor v1 del Mega corresponde a la Fase 4 y el cliente Python a la Fase 5.
+El repositorio está en la Fase 4 de [plan.md](plan.md). El ESP32 integra la seguridad local, las tareas FreeRTOS y los enlaces seriales v1. El Mega recibe las vistas v1 y las presenta en el LCD y la matriz MAX7219. El cliente Python corresponde a la Fase 5.
 
 ## Qué sketch corresponde a cada placa
 
@@ -9,15 +9,15 @@ El repositorio está en la Fase 3 de [plan.md](plan.md). El ESP32 integra la seg
 | ESP32-WROOM-DA | `firmware_esp32/firmware_esp32.ino` |
 | Arduino Mega 2560 | `firmware_mega/firmware_mega.ino` |
 
-En Arduino IDE se abre el `.ino` de la placa desde su carpeta completa. El `.ino` contiene `setup()` y `loop()`. Arduino compila también los `.cpp` del sketch y usa las declaraciones de los `.h` incluidos. El ESP32 separa criptografía, RTC y persistencia para probar su lógica en PC con sustitutos de hardware. El Mega mantiene en su `.ino` la recepción del prototipo y el control de LCD con Wire y `hd44780_I2Cexp`.
+En Arduino IDE se abre el `.ino` de la placa desde su carpeta completa. El `.ino` contiene `setup()` y `loop()`. Arduino compila también los `.cpp` del sketch y usa las declaraciones de los `.h` incluidos. El ESP32 separa criptografía, RTC y persistencia para probar su lógica en PC con sustitutos de hardware. El Mega separa el parser y los plazos de los adaptadores del LCD I²C y la matriz por SPI físico.
 
-Para repetir el montaje de Fase 0, usar juntos `tests/diagnostics/esp32/totp_uart/totp_uart.ino` y `tests/diagnostics/mega/lcd_uart/lcd_uart.ino`. El ESP32 de Fase 3 emite tramas v1 por UART2. Para verificarlas en laboratorio antes de la Fase 4, observar TX17 con un receptor de 3,3 V.
+Para repetir el montaje de Fase 0, usar juntos `tests/diagnostics/esp32/totp_uart/totp_uart.ino` y `tests/diagnostics/mega/lcd_uart/lcd_uart.ino`. Para verificar la interfaz v1, las versiones actuales se enlazan por UART2 TX17 del ESP32 hacia UART1 RX19 del Mega. En el Mega, `LCD_ADDRESS` permite fijar la dirección del backpack y `MATRIX_TYPE` y `MATRIX_ROTATION` ajustan la matriz al módulo físico.
 
 | Carpeta | Contenido |
 |---|---|
 | `tests/diagnostics/esp32/totp_uart/`, `tests/diagnostics/mega/lcd_uart/` | Copias de los sketches previos al desarrollo integrado. |
 | `tests/diagnostics/esp32/perifericos_esp32/`, `tests/diagnostics/mega/perifericos_mega/` | Sketches nuevos para comprobar las API de las bibliotecas mediante compilación. |
-| `tests/` | Integridad de los respaldos, harness C++17 de la Fase 1 y comparación de fixtures con Python. |
+| `tests/` | Integridad de los respaldos, pruebas C++17 del ESP32 y el Mega, y comparación de fixtures con Python. |
 | `cliente_python/` | Dependencias de ejecución y de desarrollo. El cliente de terminal corresponde a la Fase 5. |
 | `documentacion/`, `docs/` | Inventario y entorno de compilación, espacio para diagramas y enunciado docente original. |
 | `evidencias/laboratorio_previo/`, `evidencias/laboratorio_final/` | Espacios para evidencias reales revisadas, libres de credenciales. |
